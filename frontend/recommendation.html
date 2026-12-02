@@ -505,103 +505,58 @@ function escapeHTML(value) {
 // ========================================
 // ROADMAP
 // ========================================
-
 async function openRoadmap(index) {
-
-    const data =
-        JSON.parse(
-            storedRecommendations
-        );
-
-    const selectedCareer =
-        data.careerPaths[index];
-
-
-    if (!selectedCareer) {
-
-        alert("Career information not found.");
-        return;
-
-    }
-
-
     try {
-
-        const response =
-            await fetch(
-                "http://localhost:5000/api/career/select",
-                {
-                    method: "POST",
-
-                    headers: {
-
-                        "Content-Type":
-                            "application/json",
-
-                        "Authorization":
-                            "Bearer " + token
-
-                    },
-
-                    body: JSON.stringify({
-
-                        career:
-                            selectedCareer
-
-                    })
-
-                }
-            );
-
-
-        const result =
-            await response.json();
-
-
-        console.log(
-            "Career selection response:",
-            result
+        const data = JSON.parse(
+            localStorage.getItem("careerRecommendations")
         );
 
+        const selectedCareer = data.careerPaths[index];
 
-        if (!response.ok) {
+        let batchId = localStorage.getItem(
+            "careerRecommendationBatchId"
+        );
 
-            alert(
-                result.message ||
-                "Unable to create career roadmap."
+        if (!batchId) {
+            batchId = Date.now().toString();
+            localStorage.setItem(
+                "careerRecommendationBatchId",
+                batchId
             );
-
-            return;
-
         }
 
+        const selectionKey = `${batchId}-${index}`;
 
-        localStorage.setItem(
-            "selectedCareerPath",
-            JSON.stringify(
-                selectedCareer
-            )
+        const response = await fetch(
+            "http://localhost:5000/api/career/select",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${localStorage.getItem("careerRouteToken")}`
+                },
+                body: JSON.stringify({
+                    career: selectedCareer,
+                    selectionKey
+                })
+            }
         );
 
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message || "Career selection failed"
+            );
+        }
 
         window.location.href =
-            "roadmap.html";
+            `roadmap.html?careerId=${result.careerId}`;
 
+    } catch (error) {
+        console.error(error);
+        alert(error.message || "Unable to select career");
     }
-
-    catch (error) {
-
-        console.error(
-            "Career selection error:",
-            error
-        );
-
-        alert(
-            "Unable to connect to the Career Route Map server."
-        );
-
-    }
-
 }
 // ========================================
 // ASSESSMENT

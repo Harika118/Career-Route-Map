@@ -82,7 +82,7 @@ async function loadRoadmap() {
     try {
 
         const response = await fetch(
-            `${API_BASE_URL}/api/roadmap`,
+           `${API_BASE_URL}/api/roadmap?careerId=${encodeURIComponent(careerId || "")}`,
             {
                 method: "GET",
                 headers: {
@@ -784,6 +784,7 @@ async function toggleTask(
                 body: JSON.stringify({
                     taskId: taskId,
                     completed: completed
+                    careerId: Number(careerId)
                 })
             }
         );

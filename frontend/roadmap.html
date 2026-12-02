@@ -1,182 +1,757 @@
-```html
+
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Career Route Map | Learning Adventure</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/roadmap.css">
+<style>
+:root {
+    --purple: #7665db;
+    --red: #ff6262;
+    --green: #36b879;
+    --muted: #a9a9b0;
+    --line: #d9d9df;
+}
 
-    <title>Career Route Map | My Roadmap</title>
+* {
+    box-sizing: border-box;
+}
 
-    <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/roadmap.css">
+body {
+    background: #fafafa;
+    margin: 0;
+    color: #34343c;
+}
+
+.roadmap-page {
+    max-width: 1100px;
+    margin: 35px auto 70px;
+    padding: 20px;
+}
+
+.roadmap-header {
+    text-align: center;
+    margin-bottom: 25px;
+}
+
+.roadmap-header > span {
+    color: var(--purple);
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 2px;
+}
+
+.roadmap-header h1 {
+    font-size: 32px;
+    margin: 12px 0;
+}
+
+.roadmap-header p {
+    color: #777;
+}
+
+.roadmap-actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin: 25px 0;
+    flex-wrap: wrap;
+}
+
+.roadmap-button {
+    border: 0;
+    border-radius: 25px;
+    padding: 12px 22px;
+    background: var(--purple);
+    color: white;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.roadmap-button:hover {
+    opacity: .88;
+}
+
+.progress-panel {
+    background: white;
+    border-radius: 20px;
+    padding: 24px;
+    margin: 25px auto 45px;
+    max-width: 750px;
+    box-shadow: 0 5px 25px rgba(0,0,0,.06);
+}
+
+.progress-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.progress-heading h2 {
+    font-size: 19px;
+}
+
+.progress-heading strong {
+    color: var(--purple);
+    font-size: 24px;
+}
+
+.progress-track {
+    height: 12px;
+    background: #eceaf5;
+    border-radius: 20px;
+    overflow: hidden;
+    margin: 12px 0 20px;
+}
+
+.progress-fill {
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg,#8a78ef,#5cbbab);
+    border-radius: 20px;
+    transition: width .5s ease;
+}
+
+.progress-stats {
+    display: flex;
+    justify-content: space-around;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.stat {
+    text-align: center;
+}
+
+.stat strong {
+    display: block;
+    font-size: 20px;
+    color: #555;
+}
+
+.stat span {
+    font-size: 12px;
+    color: #888;
+}
+
+.journey-heading {
+    text-align: center;
+    margin: 50px 0 25px;
+}
+
+.journey-heading h2 {
+    font-size: 25px;
+}
+
+.journey-heading p {
+    color: #888;
+}
+
+.roadmap-track {
+    position: relative;
+    max-width: 850px;
+    margin: 0 auto;
+    padding: 20px 0 45px;
+}
+
+/* Dotted journey path */
+
+.roadmap-track::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    border-left: 4px dashed #dedee4;
+}
+
+/* Individual level */
+
+.level-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 76px 1fr;
+    align-items: center;
+    min-height: 145px;
+    margin-bottom: 15px;
+}
+
+.level-card {
+    grid-column: 1;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 17px;
+    border-radius: 25px;
+    background: #eeeeef;
+    box-shadow: 0 8px 20px rgba(0,0,0,.08);
+    min-height: 90px;
+    transition: .25s;
+}
+
+.level-row:nth-child(even) .level-card {
+    grid-column: 3;
+}
+
+.level-card.current {
+    background: #fff0ef;
+    border: 2px solid #ffd4d1;
+    box-shadow: 0 7px 24px rgba(255,98,98,.16);
+    transform: scale(1.035);
+}
+
+.level-card.completed {
+    background: #eaf8f0;
+    border: 1px solid #bdebd0;
+}
+
+.level-card.locked {
+    opacity: .52;
+    filter: grayscale(.7);
+}
+
+.level-icon {
+    width: 55px;
+    height: 55px;
+    min-width: 55px;
+    border-radius: 50%;
+    background: #bdbdc1;
+    color: white;
+    display: grid;
+    place-items: center;
+    font-size: 25px;
+    box-shadow: 0 4px 9px rgba(0,0,0,.12);
+}
+
+.current .level-icon {
+    background: var(--red);
+}
+
+.completed .level-icon {
+    background: var(--green);
+}
+
+.level-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.level-number {
+    color: #999;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+}
+
+.level-info h3 {
+    margin: 0 0 6px;
+    font-size: 16px;
+    overflow-wrap: anywhere;
+}
+
+.level-info p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #777;
+}
+
+.level-action {
+    margin-top: 12px;
+    padding: 8px 14px;
+    border: none;
+    border-radius: 20px;
+    background: var(--red);
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.level-action:disabled {
+    background: #aaa;
+    cursor: not-allowed;
+}
+
+.completed .level-action {
+    background: var(--green);
+}
+
+.level-marker {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+    z-index: 2;
+    width: 45px;
+    height: 45px;
+    border: 5px solid white;
+    border-radius: 50%;
+    background: #bcbcc2;
+    display: grid;
+    place-items: center;
+    color: white;
+    font-size: 19px;
+    box-shadow: 0 3px 12px rgba(0,0,0,.12);
+}
+
+.level-row:has(.current) .level-marker {
+    background: var(--red);
+    box-shadow: 0 0 0 7px rgba(255,98,98,.15);
+}
+
+.level-row:has(.completed) .level-marker {
+    background: var(--green);
+}
+
+.reward {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 39px;
+    filter: drop-shadow(0 3px 4px rgba(0,0,0,.12));
+}
+
+.reward.left {
+    left: -55px;
+}
+
+.reward.right {
+    right: -55px;
+}
+
+.journey-end {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    margin-top: 40px;
+}
+
+.journey-end span {
+    display: inline-block;
+    font-size: 43px;
+    margin: 0 30px;
+}
+
+.journey-end p {
+    color: #888;
+    font-size: 13px;
+}
+
+.loading-message,
+.empty-state {
+    text-align: center;
+    padding: 35px;
+    background: white;
+    border-radius: 18px;
+    margin: 25px auto;
+    max-width: 650px;
+}
+
+.error-message {
+    text-align: center;
+    color: #d34c4c;
+    padding: 12px;
+}
+
+footer {
+    text-align: center;
+    padding: 30px 15px;
+    color: #888;
+}
+
+/* Mobile layout */
+
+@media(max-width:650px) {
+    .roadmap-page {
+        padding: 12px;
+    }
+
+    .roadmap-header h1 {
+        font-size: 25px;
+    }
+
+    .progress-panel {
+        padding: 17px;
+    }
+
+    .progress-stats {
+        gap: 18px;
+    }
+
+    .roadmap-track {
+        padding-left: 12px;
+    }
+
+    .roadmap-track::before {
+        left: 23px;
+    }
+
+    .level-row {
+        grid-template-columns: 46px minmax(0,1fr);
+        min-height: 130px;
+        margin-bottom: 15px;
+    }
+
+    .level-card,
+    .level-row:nth-child(even) .level-card {
+        grid-column: 2;
+        grid-row: 1;
+        width: 100%;
+        padding: 13px;
+    }
+
+    .level-marker {
+        grid-column: 1;
+        grid-row: 1;
+        width: 37px;
+        height: 37px;
+        font-size: 16px;
+        border-width: 3px;
+    }
+
+    .level-icon {
+        width: 43px;
+        height: 43px;
+        min-width: 43px;
+        font-size: 20px;
+    }
+
+    .level-info h3 {
+        font-size: 14px;
+    }
+
+    .reward {
+        display: none;
+    }
+
+    .journey-end span {
+        font-size: 32px;
+        margin: 0 12px;
+    }
+}
+</style>
 </head>
 
 <body>
 
 <header class="navbar">
-
-    <div class="logo">
-        Career<span>Route</span>Map
-    </div>
-
+    <div class="logo">Career<span>Route</span>Map</div>
     <nav>
         <a href="dashboard.html">Dashboard</a>
-
-        <button id="logoutButton" class="nav-button">
-            Logout
-        </button>
+        <button id="logoutButton" class="nav-button">Logout</button>
     </nav>
-
 </header>
-
 
 <main class="roadmap-page">
 
-    <!-- HERO -->
+    <div class="roadmap-header">
+        <span>YOUR PERSONALIZED LEARNING ADVENTURE</span>
+        <h1 id="careerTitle">Your Career Roadmap</h1>
+        <p id="careerMatch">Preparing your learning journey...</p>
+    </div>
 
-    <section class="quest-hero">
+    <div class="roadmap-actions">
+        <a href="dashboard.html">
+            <button class="roadmap-button">← Dashboard</button>
+        </a>
+        <button class="roadmap-button" id="refreshButton">
+            ↻ Refresh Journey
+        </button>
+    </div>
 
-        <div class="hero-content">
-
-            <div class="quest-label">
-                YOUR PERSONAL CAREER ROADMAP
-            </div>
-
-            <h1>
-                Become a
-                <span id="careerTitle">Software Engineer</span>
-            </h1>
-
-            <p id="careerDescription" class="hero-description">
-                Your personalized learning journey based on your skills,
-                interests and career goals.
-            </p>
-
+    <section class="progress-panel">
+        <div class="progress-heading">
+            <h2>🏆 Your Journey Progress</h2>
+            <strong id="progressPercent">0%</strong>
         </div>
 
-
-        <div class="player-panel">
-
-            <div class="player-row">
-                <span>XP</span>
-                <strong id="xpValue">0</strong>
-            </div>
-
-            <div class="player-row">
-                <span>LEVEL</span>
-                <strong id="playerLevel">1</strong>
-            </div>
-
-            <div class="player-row">
-                <span>STREAK</span>
-                <strong>
-                    <span id="streak">1</span> days
-                </strong>
-            </div>
-
-            <div class="xp-bar">
-                <div id="xpFill" class="xp-fill"></div>
-            </div>
-
+        <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
         </div>
 
+        <div class="progress-stats">
+            <div class="stat">
+                <strong id="totalTasks">0</strong>
+                <span>Total Levels</span>
+            </div>
+
+            <div class="stat">
+                <strong id="completedTasks">0</strong>
+                <span>Completed</span>
+            </div>
+
+            <div class="stat">
+                <strong id="readinessScore">0%</strong>
+                <span>Career Readiness</span>
+            </div>
+        </div>
     </section>
 
+    <div id="loadingMessage" class="loading-message">
+        ✨ Building your personalized adventure...
+    </div>
 
-    <!-- PROGRESS -->
-
-    <section class="quest-progress">
-
-        <div class="progress-top">
-
-            <span>CAREER PROGRESS</span>
-
-            <strong>
-                <span id="progressPercentage">0</span>%
-            </strong>
-
+    <section id="journeySection" hidden>
+        <div class="journey-heading">
+            <h2>🗺️ Your Learning Adventure</h2>
+            <p>Complete each level to unlock your next challenge.</p>
         </div>
 
-        <div class="main-progress">
+        <div id="roadmapContainer" class="roadmap-track"></div>
 
-            <div
-                id="progressFill"
-                class="main-progress-fill">
-            </div>
-
+        <div class="journey-end">
+            <span>❓</span>
+            <span>🏆</span>
+            <span>❓</span>
+            <p>Your career destination awaits!</p>
         </div>
-
-        <div class="task-summary">
-
-            <span id="completedTasks">0</span>
-            /
-            <span id="totalTasks">0</span>
-            tasks completed
-
-        </div>
-
     </section>
 
-
-    <!-- JOURNEY -->
-
-    <section>
-
-        <div class="journey-header">
-
-            <span>CAREER ROADMAP</span>
-
-            <h2>Your Learning Journey</h2>
-
-            <p>
-                Complete each stage to gradually build the skills
-                required for your target career.
-            </p>
-
-        </div>
-
-
-        <div id="roadmapTasks">
-
-            <div class="roadmap-loading">
-
-                <div class="loading-spinner"></div>
-
-                <span>
-                    Loading your roadmap...
-                </span>
-
-            </div>
-
-        </div>
-
+    <section class="empty-state" id="emptyState" hidden>
+        <h2>🌱 Your adventure is waiting!</h2>
+        <p>Select a career from your AI recommendations to create your personalized roadmap.</p>
+        <a href="recommendation.html">Explore Career Recommendations</a>
     </section>
 
+    <p class="error-message" id="errorMessage"></p>
 
 </main>
 
-
 <footer>
-
-    <div class="footer-logo">
-        Career<span>Route</span>Map
-    </div>
-
-    <p>
-        AI-powered personalized career guidance platform.
-    </p>
-
-    <p class="copyright">
-        © 2026 Career Route Map. All rights reserved.
-    </p>
-
+    <div class="footer-logo">Career<span>Route</span>Map</div>
+    <p>AI-powered personalized career guidance platform.</p>
+    <p class="copyright">© 2026 Career Route Map. All rights reserved.</p>
 </footer>
 
-<div id="message"></div>
+<script>
+const API = "http://localhost:5000";
+const token = localStorage.getItem("careerRouteToken");
 
-<script src="js/roadmap.js"></script>
+if (!token) {
+    window.location.href = "login.html";
+}
+
+const container = document.getElementById("roadmapContainer");
+const loading = document.getElementById("loadingMessage");
+const emptyState = document.getElementById("emptyState");
+const journeySection = document.getElementById("journeySection");
+const errorMessage = document.getElementById("errorMessage");
+
+async function apiRequest(url, options = {}) {
+    const response = await fetch(API + url, {
+        ...options,
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`,
+            ...(options.headers || {})
+        }
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(result.message || "Request failed");
+    }
+
+    return result;
+}
+
+function updateProgress(progress = {}) {
+    const percentage = Math.max(
+        0,
+        Math.min(100, Number(progress.progressPercentage || 0))
+    );
+
+    document.getElementById("progressPercent").textContent =
+        percentage + "%";
+
+    document.getElementById("progressFill").style.width =
+        percentage + "%";
+
+    document.getElementById("totalTasks").textContent =
+        progress.totalTasks || 0;
+
+    document.getElementById("completedTasks").textContent =
+        progress.completedTasks || 0;
+
+    document.getElementById("readinessScore").textContent =
+        (progress.readinessScore || 0) + "%";
+}
+
+function createLevel(task, index, state) {
+    const row = document.createElement("div");
+    row.className = "level-row";
+
+    const card = document.createElement("article");
+    card.className = "level-card " + state;
+
+    const icon = document.createElement("div");
+    icon.className = "level-icon";
+
+    icon.textContent =
+        state === "completed" ? "✓" :
+        state === "current" ? "🏠" : "🔒";
+
+    const info = document.createElement("div");
+    info.className = "level-info";
+
+    const number = document.createElement("div");
+    number.className = "level-number";
+    number.textContent = "LEVEL " + String(index + 1).padStart(2, "0");
+
+    const title = document.createElement("h3");
+    title.textContent = task.title || "Learning Challenge";
+
+    const description = document.createElement("p");
+    description.textContent =
+        task.description || "Complete this learning milestone.";
+
+    info.append(number, title, description);
+
+    const action = document.createElement("button");
+    action.className = "level-action";
+
+    if (state === "completed") {
+        action.textContent = "✓ Completed";
+        action.disabled = true;
+    } else if (state === "locked") {
+        action.textContent = "🔒 Locked";
+        action.disabled = true;
+    } else {
+        action.textContent = "Complete Level →";
+        action.disabled = false;
+
+        action.addEventListener("click", async () => {
+            action.disabled = true;
+            action.textContent = "Saving...";
+
+            try {
+                await apiRequest("/api/progress/update", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        taskId: task.id,
+                        completed: true
+                    })
+                });
+
+                await loadRoadmap();
+
+            } catch (error) {
+                action.disabled = false;
+                action.textContent = "Complete Level →";
+                errorMessage.textContent = error.message;
+            }
+        });
+    }
+
+    info.appendChild(action);
+    card.append(icon, info);
+
+    const marker = document.createElement("div");
+    marker.className = "level-marker";
+    marker.textContent =
+        state === "completed" ? "✓" :
+        state === "current" ? "★" : "🔒";
+
+    if (index % 4 === 3) {
+        const reward = document.createElement("div");
+        reward.className =
+            "reward " + (index % 8 === 3 ? "left" : "right");
+        reward.textContent = "🎁";
+
+        row.appendChild(reward);
+    }
+
+    row.append(card, marker);
+
+    return row;
+}
+
+async function loadRoadmap() {
+    loading.hidden = false;
+    emptyState.hidden = true;
+    journeySection.hidden = true;
+    container.innerHTML = "";
+    errorMessage.textContent = "";
+
+    try {
+        const data = await apiRequest("/api/roadmap");
+
+        loading.hidden = true;
+
+        if (!data.selected) {
+            document.getElementById("careerTitle").textContent =
+                "No Career Selected";
+
+            updateProgress(data.progress);
+            emptyState.hidden = false;
+            return;
+        }
+
+        const career = data.career || {};
+
+        document.getElementById("careerTitle").textContent =
+            career.title || "Your Career Roadmap";
+
+        document.getElementById("careerMatch").textContent =
+            `${career.matchPercentage || 0}% career match · Your personalized learning path`;
+
+        updateProgress(data.progress);
+
+        if (!Array.isArray(data.tasks) || data.tasks.length === 0) {
+            emptyState.hidden = false;
+            return;
+        }
+
+        const tasks = data.tasks;
+
+        // First incomplete task becomes the active level.
+        const currentIndex = tasks.findIndex(task => !task.completed);
+
+        tasks.forEach((task, index) => {
+            let state;
+
+            if (task.completed) {
+                state = "completed";
+            } else if (index === currentIndex) {
+                state = "current";
+            } else {
+                state = "locked";
+            }
+
+            container.appendChild(
+                createLevel(task, index, state)
+            );
+        });
+
+        journeySection.hidden = false;
+
+    } catch (error) {
+        loading.hidden = true;
+        errorMessage.textContent =
+            "Unable to load roadmap: " + error.message;
+    }
+}
+
+document.getElementById("refreshButton")
+    .addEventListener("click", loadRoadmap);
+
+document.getElementById("logoutButton")
+    .addEventListener("click", () => {
+        localStorage.removeItem("careerRouteToken");
+        localStorage.removeItem("careerRouteUser");
+        window.location.href = "login.html";
+    });
+
+loadRoadmap();
+</script>
 
 </body>
-
 </html>

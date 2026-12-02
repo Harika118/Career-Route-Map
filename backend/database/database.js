@@ -1,6 +1,16 @@
-const Database = require("better-sqlite3");
+﻿const Database = require("better-sqlite3");
+const path = require("path");
+const fs = require("fs");
 
-const db = new Database("career_route_map.db");
+// Use Render persistent storage when configured.
+// Otherwise, use the existing local database.
+const dbPath = process.env.DATABASE_PATH ||
+    path.join(__dirname, "..", "career_route_map.db");
+
+// Ensure the database directory exists.
+fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+
+const db = new Database(dbPath);
 
 db.pragma("foreign_keys = ON");
 
@@ -21,6 +31,6 @@ db.exec(`
     );
 `);
 
-console.log("Database connected successfully.");
+console.log("Database connected successfully:", dbPath);
 
 module.exports = db;

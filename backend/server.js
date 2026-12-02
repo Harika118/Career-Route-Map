@@ -5,9 +5,18 @@ const jwt = require("jsonwebtoken");
 const { GoogleGenAI } = require("@google/genai");
 const path = require("path");
 
-const db = require("./database/database");
+function cleanRoadmapText(text) {
+    if (!text) return "";
+
+    return String(text)
+        .replace(/```json/g, "")
+        .replace(/```/g, "")
+        .trim();
+}
 
 require("dotenv").config({ override: true });
+
+const db = require("./database/database");
 
 const app = express();
 
@@ -21,12 +30,8 @@ const JWT_SECRET =
 // =====================================================
 
 console.log(
-    "GEMINI SERVER KEY:",
-    process.env.GEMINI_API_KEY
-        ? process.env.GEMINI_API_KEY.slice(0, 6) + "..." + process.env.GEMINI_API_KEY.slice(-4)
-        : "MISSING",
-    "LENGTH:",
-    process.env.GEMINI_API_KEY?.length
+    "GEMINI API KEY CONFIGURED:",
+    Boolean(process.env.GEMINI_API_KEY)
 );
 
 const ai = new GoogleGenAI({
@@ -753,7 +758,11 @@ function authenticateToken(req, res, next) {
     });
 }
 
-// Create advanced product tables
+// =====================================================
+// CAREER ROADMAP DATABASE
+// MULTIPLE CAREERS + INDEPENDENT PROGRESS
+// =====================================================
+
 db.exec(`
 CREATE TABLE IF NOT EXISTS career_selections (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -784,84 +793,221 @@ CREATE TABLE IF NOT EXISTS user_progress (
     readiness_score REAL DEFAULT 0,
     last_activity TEXT
 );
+
+CREATE TABLE IF NOT EXISTS career_paths (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    career_title TEXT NOT NULL,
+    match_percentage REAL DEFAULT 0,
+    recommendation_json TEXT,
+    selection_key TEXT,
+    legacy_selection_id INTEGER UNIQUE,
+    selected_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, selection_key)
+);
 `);
 
-function updateProgress(userId) {
+// Add career_id to existing roadmap_tasks table safely
+const roadmapColumns = db.prepare(
+    "PRAGMA table_info(roadmap_tasks)"
+).all();
 
-    const result = db.prepare(`
-        SELECT
-            COUNT(*) AS total,
-            COALESCE(
-                SUM(
-                    CASE
-                        WHEN completed = 1 THEN 1
-                        ELSE 0
-                    END
-                ),
-                0
-            ) AS completed
-        FROM roadmap_tasks
+if (!roadmapColumns.some(column => column.name === "career_id")) {
+    db.exec(`
+        ALTER TABLE roadmap_tasks
+        ADD COLUMN career_id INTEGER
+    `);
+}
+
+// =====================================================
+// MIGRATE OLD CAREER SELECTIONS WITHOUT DELETING DATA
+// =====================================================
+
+const oldSelections = db.prepare(`
+    SELECT *
+    FROM career_selections
+`).all();
+
+const findLegacyPath = db.prepare(`
+    SELECT id
+    FROM career_paths
+    WHERE legacy_selection_id = ?
+`);
+
+const insertLegacyPath = db.prepare(`
+    INSERT INTO career_paths
+    (
+        user_id,
+        career_title,
+        match_percentage,
+        recommendation_json,
+        selection_key,
+        legacy_selection_id
+    )
+    VALUES (?, ?, ?, ?, ?, ?)
+`);
+
+for (const oldCareer of oldSelections) {
+    let legacyPath = findLegacyPath.get(oldCareer.id);
+
+    if (!legacyPath) {
+        const result = insertLegacyPath.run(
+            oldCareer.user_id,
+            oldCareer.career_title,
+            oldCareer.match_percentage || 0,
+            oldCareer.recommendation_json || null,
+            `legacy-${oldCareer.id}`,
+            oldCareer.id
+        );
+
+        legacyPath = { id: Number(result.lastInsertRowid) };
+    }
+
+    db.prepare(`
+        UPDATE roadmap_tasks
+        SET career_id = ?
         WHERE user_id = ?
-    `).get(userId);
+        AND career_id IS NULL
+    `).run(legacyPath.id, oldCareer.user_id);
+}
+
+// Preserve any old tasks that have no matching career selection
+const usersWithUnassignedTasks = db.prepare(`
+    SELECT DISTINCT user_id
+    FROM roadmap_tasks
+    WHERE career_id IS NULL
+`).all();
+
+for (const row of usersWithUnassignedTasks) {
+    const selectionKey = `legacy-unassigned-${row.user_id}`;
+
+    let legacyPath = db.prepare(`
+        SELECT id
+        FROM career_paths
+        WHERE user_id = ? AND selection_key = ?
+    `).get(row.user_id, selectionKey);
+
+    if (!legacyPath) {
+        const result = db.prepare(`
+            INSERT INTO career_paths
+            (
+                user_id,
+                career_title,
+                match_percentage,
+                selection_key
+            )
+            VALUES (?, ?, 0, ?)
+        `).run(
+            row.user_id,
+            "Previous Career Roadmap",
+            selectionKey
+        );
+
+        legacyPath = { id: Number(result.lastInsertRowid) };
+    }
+
+    db.prepare(`
+        UPDATE roadmap_tasks
+        SET career_id = ?
+        WHERE user_id = ?
+        AND career_id IS NULL
+    `).run(legacyPath.id, row.user_id);
+}
+
+// =====================================================
+// CALCULATE PROGRESS
+// If careerId is supplied, calculate only that career.
+// =====================================================
+
+function updateProgress(userId, careerId = null) {
+
+    let result;
+    let career;
+
+    if (careerId !== null) {
+        result = db.prepare(`
+            SELECT
+                COUNT(*) AS total,
+                COALESCE(SUM(
+                    CASE WHEN completed = 1 THEN 1 ELSE 0 END
+                ), 0) AS completed
+            FROM roadmap_tasks
+            WHERE user_id = ? AND career_id = ?
+        `).get(userId, careerId);
+
+        career = db.prepare(`
+            SELECT match_percentage
+            FROM career_paths
+            WHERE user_id = ? AND id = ?
+        `).get(userId, careerId);
+
+        if (!career) {
+            throw new Error("Career roadmap not found");
+        }
+
+    } else {
+        result = db.prepare(`
+            SELECT
+                COUNT(*) AS total,
+                COALESCE(SUM(
+                    CASE WHEN completed = 1 THEN 1 ELSE 0 END
+                ), 0) AS completed
+            FROM roadmap_tasks
+            WHERE user_id = ?
+        `).get(userId);
+
+        career = db.prepare(`
+            SELECT match_percentage
+            FROM career_paths
+            WHERE user_id = ?
+            ORDER BY selected_at DESC
+            LIMIT 1
+        `).get(userId);
+    }
 
     const total = Number(result.total || 0);
     const completed = Number(result.completed || 0);
 
-    const progressPercentage =
-        total > 0
-            ? Math.round((completed / total) * 100)
-            : 0;
+    const progressPercentage = total > 0
+        ? Math.round((completed / total) * 100)
+        : 0;
 
-    const career = db.prepare(`
-        SELECT match_percentage
-        FROM career_selections
-        WHERE user_id = ?
-    `).get(userId);
-
-    const matchPercentage =
-        Number(career?.match_percentage || 0);
+    const matchPercentage = Number(
+        career?.match_percentage || 0
+    );
 
     const readinessScore = Math.round(
         (progressPercentage * 0.75) +
         (matchPercentage * 0.25)
     );
 
-    /*
-       Only update stored progress when necessary.
-       This keeps roadmap loading lightweight.
-    */
-
-    db.prepare(`
-        INSERT INTO user_progress
-        (
-            user_id,
-            total_tasks,
-            completed_tasks,
-            progress_percentage,
-            readiness_score,
-            last_activity
-        )
-        VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-
-        ON CONFLICT(user_id)
-        DO UPDATE SET
-
-            total_tasks = excluded.total_tasks,
-
-            completed_tasks = excluded.completed_tasks,
-
-            progress_percentage =
-                excluded.progress_percentage,
-
-            readiness_score =
-                excluded.readiness_score
-    `).run(
-        userId,
-        total,
-        completed,
-        progressPercentage,
-        readinessScore
-    );
+    // Keep the old overall progress table for compatibility
+    if (careerId === null) {
+        db.prepare(`
+            INSERT INTO user_progress
+            (
+                user_id,
+                total_tasks,
+                completed_tasks,
+                progress_percentage,
+                readiness_score,
+                last_activity
+            )
+            VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(user_id)
+            DO UPDATE SET
+                total_tasks = excluded.total_tasks,
+                completed_tasks = excluded.completed_tasks,
+                progress_percentage = excluded.progress_percentage,
+                readiness_score = excluded.readiness_score
+        `).run(
+            userId,
+            total,
+            completed,
+            progressPercentage,
+            readinessScore
+        );
+    }
 
     return {
         totalTasks: total,
@@ -921,11 +1067,17 @@ function getProgress(userId) {
     };
 }
 
-// SELECT CAREER
+// =====================================================
+// SELECT CAREER - SUPPORT MULTIPLE INDEPENDENT CAREERS
+// =====================================================
+
 app.post("/api/career/select", authenticateToken, (req, res) => {
     try {
         const userId = req.user.userId;
         const career = req.body.career;
+        const selectionKey = String(
+            req.body.selectionKey || `${Date.now()}-${Math.random()}`
+        );
 
         if (!career) {
             return res.status(400).json({
@@ -947,90 +1099,122 @@ app.post("/api/career/select", authenticateToken, (req, res) => {
             0
         );
 
-        db.prepare(`
-            INSERT INTO career_selections
-            (user_id,career_title,match_percentage,recommendation_json)
-            VALUES (?,?,?,?)
-            ON CONFLICT(user_id)
-            DO UPDATE SET
-            career_title=excluded.career_title,
-            match_percentage=excluded.match_percentage,
-            recommendation_json=excluded.recommendation_json,
-            selected_at=CURRENT_TIMESTAMP
-        `).run(
-            userId,
-            title,
-            match,
-            JSON.stringify(career)
-        );
+        // Avoid creating duplicate roadmaps when the same card
+        // is selected again from the same recommendation batch.
+        const existing = db.prepare(`
+            SELECT id
+            FROM career_paths
+            WHERE user_id = ? AND selection_key = ?
+        `).get(userId, selectionKey);
 
-        // Reset old roadmap
-        db.prepare(`
-            DELETE FROM roadmap_tasks
-            WHERE user_id = ?
-        `).run(userId);
-
-// =====================================================
-// CONVERT AI ROADMAP INTO CLEAN LEARNING TASKS
-// =====================================================
-
-let roadmap =
-    Array.isArray(career.roadmap)
-        ? career.roadmap
-        : Array.isArray(career.learningPlan)
-            ? career.learningPlan
-            : [];
-
-// Keep only meaningful roadmap items
-roadmap = roadmap
-    .map(item => {
-
-        if (typeof item === "string") {
-
-            return {
-                title: cleanRoadmapText(item),
-                description:
-                    "Complete this learning milestone."
-            };
+        if (existing) {
+            return res.json({
+                success: true,
+                message: "Career already selected",
+                careerId: existing.id,
+                career: {
+                    title,
+                    matchPercentage: match
+                },
+                progress: updateProgress(userId, existing.id)
+            });
         }
 
-        if (item && typeof item === "object") {
+        let roadmap = Array.isArray(career.roadmap)
+            ? career.roadmap
+            : Array.isArray(career.learningPlan)
+                ? career.learningPlan
+                : [];
 
-            return {
-                title: cleanRoadmapText(
-                    item.title ||
-                    item.task ||
-                    item.name ||
-                    ""
-                ),
+        roadmap = roadmap
+            .map(item => {
+                if (typeof item === "string") {
+                    return {
+                        title: cleanRoadmapText(item),
+                        description: "Complete this learning milestone."
+                    };
+                }
 
-                description: cleanRoadmapText(
-                    item.description ||
-                    item.details ||
-                    ""
+                if (item && typeof item === "object") {
+                    return {
+                        title: cleanRoadmapText(
+                            item.title ||
+                            item.task ||
+                            item.name ||
+                            ""
+                        ),
+                        description: cleanRoadmapText(
+                            item.description ||
+                            item.details ||
+                            ""
+                        )
+                    };
+                }
+
+                return null;
+            })
+            .filter(item =>
+                item &&
+                item.title &&
+                item.title.length > 2
+            );
+
+        const createCareer = db.transaction(() => {
+
+            const careerResult = db.prepare(`
+                INSERT INTO career_paths
+                (
+                    user_id,
+                    career_title,
+                    match_percentage,
+                    recommendation_json,
+                    selection_key
                 )
-            };
-        }
+                VALUES (?, ?, ?, ?, ?)
+            `).run(
+                userId,
+                title,
+                match,
+                JSON.stringify(career),
+                selectionKey
+            );
 
-        return null;
-    })
-    .filter(item =>
-        item &&
-        item.title &&
-        item.title.length > 2
-    );
+            const careerId = Number(careerResult.lastInsertRowid);
 
-        const insertTask = db.prepare(`
-            INSERT INTO roadmap_tasks
-            (user_id,phase,task_title,task_description,priority)
-            VALUES (?,?,?,?,?)
-        `);
+            const insertTask = db.prepare(`
+                INSERT INTO roadmap_tasks
+                (
+                    user_id,
+                    career_id,
+                    phase,
+                    task_title,
+                    task_description,
+                    priority
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+            `);
 
-        const progress = updateProgress(userId);
+            for (const item of roadmap) {
+                insertTask.run(
+                    userId,
+                    careerId,
+                    "Career Roadmap",
+                    item.title,
+                    item.description,
+                    "medium"
+                );
+            }
 
-        res.json({
+            return careerId;
+        });
+
+        const careerId = createCareer();
+        const progress = updateProgress(userId, careerId);
+
+        return res.json({
             success: true,
             message: "Career roadmap created successfully",
+            careerId,
             career: {
                 title,
                 matchPercentage: match
@@ -1041,198 +1225,170 @@ roadmap = roadmap
     } catch (error) {
         console.error("Career selection error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
-            message: "Failed to create roadmap"
+            message: "Failed to create roadmap",
+            error: error.message
         });
     }
 });
 
+// =====================================================
+// UPDATE TASK PROGRESS FOR ONE CAREER
+// =====================================================
 
-// GET ROADMAP
-app.get("/api/roadmap", authenticateToken, (req, res) => {
+app.post("/api/progress/update", authenticateToken, (req, res) => {
     try {
-
         const userId = req.user.userId;
+        const taskId = Number(req.body.taskId);
+        const completed = req.body.completed === true;
 
-        const career = db.prepare(`
-            SELECT *
-            FROM career_selections
-            WHERE user_id = ?
-        `).get(userId);
-
-        if (!career) {
-            return res.json({
-                success: true,
-                selected: false,
-                tasks: [],
-                career: null,
-                progress: getProgress(userId)
+        if (!taskId) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid task ID required"
             });
         }
 
-        const tasks = db.prepare(`
-            SELECT
-            id,
-            phase,
-            task_title AS title,
-            task_description AS description,
-            priority,
-            completed,
-            completed_at AS completedAt
-            FROM roadmap_tasks
-            WHERE user_id = ?
-            ORDER BY id
-        `).all(userId);
-
-        res.json({
-            success: true,
-            selected: true,
-
-            career: {
-                title: career.career_title,
-                matchPercentage: career.match_percentage,
-                recommendation: JSON.parse(
-                    career.recommendation_json || "{}"
-                )
-            },
-
-            tasks: tasks.map(task => ({
-                ...task,
-                completed: Boolean(task.completed)
-            })),
-
-            progress: updateProgress(userId)
-        });
-
-    } catch (error) {
-
-        console.error("Roadmap error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Failed to load roadmap"
-        });
-    }
-});
-
-
-// UPDATE TASK PROGRESS
-app.post("/api/progress/update", authenticateToken, (req, res) => {
-
-    try {
-
-        const userId = req.user.userId;
-        const taskId = Number(req.body.taskId);
-        const completed = Boolean(req.body.completed);
-
+        // Find the task belonging to this user
         const task = db.prepare(`
-            SELECT id
+            SELECT id, career_id
             FROM roadmap_tasks
             WHERE id = ? AND user_id = ?
         `).get(taskId, userId);
 
-        if (!task) {
+        if (!task || !task.career_id) {
             return res.status(404).json({
                 success: false,
                 message: "Task not found"
             });
         }
 
-        db.prepare(`
-            UPDATE roadmap_tasks
-            SET completed = ?,
-                completed_at = ?
-            WHERE id = ? AND user_id = ?
-        `).run(
-            completed ? 1 : 0,
-            completed ? new Date().toISOString() : null,
-            taskId,
-            userId
+        const careerId = Number(
+            req.body.careerId || task.career_id
         );
 
-        const progress = updateProgress(userId);
+        if (careerId !== Number(task.career_id)) {
+            return res.status(403).json({
+                success: false,
+                message: "This task belongs to another career"
+            });
+        }
+
+        db.prepare(`
+            UPDATE roadmap_tasks
+            SET
+                completed = ?,
+                completed_at = CASE
+                    WHEN ? = 1 THEN CURRENT_TIMESTAMP
+                    ELSE NULL
+                END
+            WHERE id = ?
+            AND user_id = ?
+            AND career_id = ?
+        `).run(
+            completed ? 1 : 0,
+            completed ? 1 : 0,
+            taskId,
+            userId,
+            careerId
+        );
+
+        const progress = updateProgress(userId, careerId);
 
         res.json({
             success: true,
-            message: completed
-                ? "Task completed"
-                : "Task marked incomplete",
+            message: "Task progress updated",
+            careerId,
             progress
         });
 
     } catch (error) {
-
-        console.error("Progress error:", error);
+        console.error("Progress update error:", error);
 
         res.status(500).json({
             success: false,
-            message: "Progress update failed"
+            message: "Failed to update progress"
         });
     }
 });
 
 
 // ADVANCED DASHBOARD API
-app.get("/api/dashboard", authenticateToken, (req, res) => {
 
+// =====================================================
+// GET SELECTED CAREER ROADMAP
+// =====================================================
+app.get("/api/roadmap", authenticateToken, (req, res) => {
     try {
-
         const userId = req.user.userId;
 
-        const user = db.prepare(`
-           SELECT id,full_name,email
-            FROM users
-            WHERE id = ?
-        `).get(userId);
-
+        // Get the latest selected career for this user
         const career = db.prepare(`
-            SELECT *
-            FROM career_selections
+            SELECT
+                id,
+                career_title,
+                match_percentage,
+                selected_at
+            FROM career_paths
             WHERE user_id = ?
+            ORDER BY selected_at DESC, id DESC
+            LIMIT 1
         `).get(userId);
 
-        const progress = updateProgress(userId);
+        if (!career) {
+    return res.json({
+        success: true,
+        selected: false,
+        tasks: [],
+        career: null,
+        progress: updateProgress(userId)
+    });
+}
 
-        const recentActivity = db.prepare(`
+        // Fetch only tasks belonging to this career
+        const tasks = db.prepare(`
             SELECT
-            phase,
-            task_title AS title,
-            completed,
-            completed_at AS completedAt
+                id,
+                phase,
+                task_title AS title,
+                task_description AS description,
+                priority,
+                completed,
+                completed_at AS completedAt
             FROM roadmap_tasks
             WHERE user_id = ?
-            AND completed = 1
-            ORDER BY completed_at DESC
-            LIMIT 5
-        `).all(userId);
+              AND career_id = ?
+            ORDER BY id ASC
+        `).all(userId, career.id);
 
-        res.json({
+        // Calculate progress independently for this career
+        const progress = updateProgress(userId, career.id);
 
+        return res.json({
             success: true,
+            selected: true,
 
-            user,
-
-            career: career ? {
+            career: {
+                id: career.id,
                 title: career.career_title,
                 matchPercentage: career.match_percentage
-            } : null,
+            },
 
             progress,
-
-            recentActivity
+            tasks
         });
 
     } catch (error) {
+        console.error("Roadmap fetch error:", error);
 
-        console.error("Dashboard error:", error);
-
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
-            message: "Dashboard failed"
+            message: "Failed to load roadmap"
         });
     }
 });
+
 
 console.log("Advanced Career Route Map system ready.");
 
@@ -1254,6 +1410,7 @@ app.use((req, res) => {
 
 app.listen(
     PORT,
+    "0.0.0.0",
     () => {
 
         console.log(

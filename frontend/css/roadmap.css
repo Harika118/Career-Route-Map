@@ -1,0 +1,537 @@
+
+/* CAREER ROUTE MAP - GAMIFIED ROADMAP */
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #fafafa;
+    color: #34343c;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+/* NAVBAR */
+
+.navbar {
+    width: 100%;
+    min-height: 70px;
+    padding: 0 6%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: white;
+    border-bottom: 1px solid #e5e7eb;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+.logo {
+    font-size: 22px;
+    font-weight: 800;
+    color: #172033;
+}
+
+.logo span {
+    color: #4f46e5;
+}
+
+.navbar nav {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.navbar nav a {
+    color: #374151;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.nav-button {
+    border: none;
+    padding: 10px 18px;
+    border-radius: 8px;
+    background: #4f46e5;
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* MAIN */
+
+.roadmap-page {
+    width: min(1100px, calc(100% - 30px));
+    margin: 35px auto 70px;
+    padding: 10px;
+}
+
+/* HEADER */
+
+.roadmap-header {
+    text-align: center;
+    margin-bottom: 25px;
+}
+
+.roadmap-header > span {
+    color: #7665db;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+.roadmap-header h1 {
+    font-size: 34px;
+    margin: 12px 0;
+    color: #22223a;
+}
+
+.roadmap-header p {
+    color: #777;
+    line-height: 1.6;
+}
+
+/* BUTTONS */
+
+.roadmap-actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 25px 0;
+}
+
+.roadmap-actions a {
+    text-decoration: none;
+}
+
+.roadmap-button {
+    border: none;
+    border-radius: 25px;
+    padding: 12px 22px;
+    background: #7665db;
+    color: white;
+    cursor: pointer;
+    font-weight: 700;
+    transition: .2s;
+}
+
+.roadmap-button:hover {
+    background: #5c4bc0;
+    transform: translateY(-2px);
+}
+
+/* PROGRESS PANEL */
+
+.progress-panel {
+    max-width: 750px;
+    margin: 25px auto 45px;
+    padding: 25px;
+    background: white;
+    border-radius: 20px;
+    box-shadow: 0 5px 25px rgba(0,0,0,.06);
+}
+
+.progress-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.progress-heading h2 {
+    font-size: 19px;
+}
+
+.progress-heading strong {
+    color: #7665db;
+    font-size: 25px;
+}
+
+.progress-track {
+    height: 12px;
+    background: #eceaf5;
+    border-radius: 20px;
+    overflow: hidden;
+    margin: 12px 0 20px;
+}
+
+.progress-fill {
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg,#8a78ef,#5cbbab);
+    border-radius: 20px;
+    transition: width .5s ease;
+}
+
+.progress-stats {
+    display: flex;
+    justify-content: space-around;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.stat {
+    text-align: center;
+}
+
+.stat strong {
+    display: block;
+    font-size: 21px;
+    color: #555;
+}
+
+.stat span {
+    font-size: 12px;
+    color: #888;
+}
+
+/* JOURNEY */
+
+.journey-heading {
+    text-align: center;
+    margin: 50px 0 30px;
+}
+
+.journey-heading h2 {
+    font-size: 27px;
+    color: #292943;
+}
+
+.journey-heading p {
+    color: #888;
+}
+
+/* ROADMAP PATH */
+
+.roadmap-track {
+    position: relative;
+    max-width: 850px;
+    margin: auto;
+    padding: 20px 0 45px;
+}
+
+.roadmap-track::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    border-left: 4px dashed #d9d9e2;
+}
+
+/* LEVEL ROW */
+
+.level-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 76px 1fr;
+    align-items: center;
+    min-height: 145px;
+    margin-bottom: 15px;
+}
+
+.level-card {
+    grid-column: 1;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 18px;
+    border-radius: 22px;
+    background: #eeeeef;
+    box-shadow: 0 8px 20px rgba(0,0,0,.07);
+    min-height: 100px;
+    transition: .25s;
+}
+
+.level-row:nth-child(even) .level-card {
+    grid-column: 3;
+}
+
+/* CURRENT LEVEL */
+
+.level-card.current {
+    background: #fff0ef;
+    border: 2px solid #ffd4d1;
+    box-shadow: 0 8px 25px rgba(255,98,98,.15);
+    transform: scale(1.035);
+}
+
+/* COMPLETED LEVEL */
+
+.level-card.completed {
+    background: #eaf8f0;
+    border: 1px solid #bdebd0;
+}
+
+/* LOCKED LEVEL */
+
+.level-card.locked {
+    opacity: .55;
+    filter: grayscale(.65);
+}
+
+.level-card.locked .level-icon {
+    background: #bdbdc1;
+}
+
+/* LEVEL ICON */
+
+.level-icon {
+    width: 55px;
+    height: 55px;
+    min-width: 55px;
+    border-radius: 50%;
+    background: #bdbdc1;
+    color: white;
+    display: grid;
+    place-items: center;
+    font-size: 25px;
+}
+
+.level-card.current .level-icon {
+    background: #ff6262;
+}
+
+.level-card.completed .level-icon {
+    background: #36b879;
+}
+
+/* LEVEL INFORMATION */
+
+.level-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.level-number {
+    color: #999;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    margin-bottom: 5px;
+}
+
+.level-info h3 {
+    margin: 0 0 7px;
+    font-size: 16px;
+    overflow-wrap: anywhere;
+}
+
+.level-info p {
+    margin: 0;
+    color: #777;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+/* LEVEL BUTTON */
+
+.level-action {
+    margin-top: 12px;
+    padding: 8px 14px;
+    border: none;
+    border-radius: 20px;
+    background: #ff6262;
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.level-action:hover:not(:disabled) {
+    background: #e84d4d;
+}
+
+.level-action:disabled {
+    background: #aaa;
+    cursor: not-allowed;
+}
+
+.level-card.completed .level-action {
+    background: #36b879;
+}
+
+/* CENTER MARKER */
+
+.level-marker {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+    z-index: 2;
+    width: 45px;
+    height: 45px;
+    border: 5px solid white;
+    border-radius: 50%;
+    background: #bcbcc2;
+    display: grid;
+    place-items: center;
+    color: white;
+    font-size: 18px;
+    box-shadow: 0 3px 12px rgba(0,0,0,.12);
+}
+
+.level-row:has(.current) .level-marker {
+    background: #ff6262;
+    box-shadow: 0 0 0 7px rgba(255,98,98,.15);
+}
+
+.level-row:has(.completed) .level-marker {
+    background: #36b879;
+}
+
+/* REWARDS */
+
+.reward {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 39px;
+    filter: drop-shadow(0 3px 4px rgba(0,0,0,.12));
+}
+
+.reward.left {
+    left: -55px;
+}
+
+.reward.right {
+    right: -55px;
+}
+
+/* FINAL DESTINATION */
+
+.journey-end {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    margin-top: 40px;
+}
+
+.journey-end span {
+    display: inline-block;
+    font-size: 43px;
+    margin: 0 30px;
+}
+
+.journey-end p {
+    color: #888;
+    font-size: 13px;
+}
+
+/* LOADING AND EMPTY STATES */
+
+.loading-message,
+.empty-state {
+    text-align: center;
+    padding: 35px;
+    background: white;
+    border-radius: 18px;
+    margin: 25px auto;
+    max-width: 650px;
+}
+
+.error-message {
+    text-align: center;
+    color: #d34c4c;
+    padding: 12px;
+}
+
+/* FOOTER */
+
+footer {
+    text-align: center;
+    padding: 30px 15px;
+    color: #888;
+}
+
+/* MOBILE */
+
+@media(max-width:650px) {
+
+    .navbar {
+        padding: 0 18px;
+    }
+
+    .navbar nav {
+        gap: 10px;
+    }
+
+    .navbar nav a {
+        display: none;
+    }
+
+    .logo {
+        font-size: 19px;
+    }
+
+    .roadmap-page {
+        width: calc(100% - 16px);
+        padding: 5px;
+    }
+
+    .roadmap-header h1 {
+        font-size: 25px;
+    }
+
+    .progress-panel {
+        padding: 17px;
+    }
+
+    .progress-stats {
+        gap: 18px;
+    }
+
+    .roadmap-track {
+        padding-left: 12px;
+    }
+
+    .roadmap-track::before {
+        left: 23px;
+    }
+
+    .level-row {
+        grid-template-columns: 46px minmax(0,1fr);
+        min-height: 130px;
+        margin-bottom: 15px;
+    }
+
+    .level-card,
+    .level-row:nth-child(even) .level-card {
+        grid-column: 2;
+        grid-row: 1;
+        width: 100%;
+        padding: 13px;
+    }
+
+    .level-marker {
+        grid-column: 1;
+        grid-row: 1;
+        width: 37px;
+        height: 37px;
+        font-size: 16px;
+        border-width: 3px;
+    }
+
+    .level-icon {
+        width: 43px;
+        height: 43px;
+        min-width: 43px;
+        font-size: 20px;
+    }
+
+    .level-info h3 {
+        font-size: 14px;
+    }
+
+    .reward {
+        display: none;
+    }
+
+    .journey-end span {
+        font-size: 32px;
+        margin: 0 12px;
+    }
+}
